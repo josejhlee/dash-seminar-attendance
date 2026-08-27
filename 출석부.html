@@ -1,0 +1,822 @@
+<title>DASH Lab 출석부</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --surface: #FFFFFF;
+    --surface-2: #F0F2EF;
+    --ink: #1C1E1B;
+    --ink-muted: #667066;
+    --ink-faint: #9AA39B;
+    --border: #DDE2DC;
+    --accent: #3B6E5E;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #E3EDE8;
+    --exam-bg: #ECEEE9;
+    --exam-ink: #8A9089;
+    --danger: #B23B3B;
+    --danger-soft: #F6E6E3;
+    --edit-bg: #FBF3E3;
+    --edit-border: #D9A94F;
+    --shadow: 0 1px 2px rgba(28,30,27,0.05), 0 1px 8px rgba(28,30,27,0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14171A;
+      --surface: #1B1F22;
+      --surface-2: #21262A;
+      --ink: #E9EBE7;
+      --ink-muted: #9AA39B;
+      --ink-faint: #6B726C;
+      --border: #2B3033;
+      --accent: #6FBFA3;
+      --accent-ink: #10201B;
+      --accent-soft: #1E2E29;
+      --exam-bg: #202427;
+      --exam-ink: #6B726C;
+      --danger: #E08585;
+      --danger-soft: #3A2323;
+      --edit-bg: #2E2717;
+      --edit-border: #C99A46;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 1px 10px rgba(0,0,0,0.25);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #14171A;
+    --surface: #1B1F22;
+    --surface-2: #21262A;
+    --ink: #E9EBE7;
+    --ink-muted: #9AA39B;
+    --ink-faint: #6B726C;
+    --border: #2B3033;
+    --accent: #6FBFA3;
+    --accent-ink: #10201B;
+    --accent-soft: #1E2E29;
+    --exam-bg: #202427;
+    --exam-ink: #6B726C;
+    --danger: #E08585;
+    --danger-soft: #3A2323;
+    --edit-bg: #2E2717;
+    --edit-border: #C99A46;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 1px 10px rgba(0,0,0,0.25);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Malgun Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 5rem;
+  }
+
+  header.top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  h1 {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    margin: 0;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  .sub {
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+    max-width: 64ch;
+    line-height: 1.55;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.5rem 0.9rem;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: 0.35; cursor: default; }
+  button:disabled:hover { border-color: var(--border); color: var(--ink); }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  button.primary:hover { opacity: 0.92; color: var(--accent-ink); }
+
+  button.edit-toggle.active {
+    background: var(--edit-bg);
+    border-color: var(--edit-border);
+    color: #8A5F14;
+  }
+  :root[data-theme="dark"] button.edit-toggle.active,
+  @media (prefers-color-scheme: dark) { }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+    margin-top: 0.35rem;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .swatch {
+    width: 0.85rem; height: 0.85rem; border-radius: 3px;
+    border: 1px solid var(--border);
+    display: inline-block;
+  }
+  .swatch.exam { background: var(--exam-bg); }
+  .swatch.checked { background: var(--accent); border-color: var(--accent); }
+  .swatch.danger { background: var(--danger-soft); border-color: var(--danger); }
+
+  .edit-banner {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--edit-bg);
+    border: 1px solid var(--edit-border);
+    color: #8A5F14;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.55rem 0.9rem;
+    border-radius: 8px;
+    margin-top: 0.6rem;
+  }
+  :root[data-theme="dark"] .edit-banner,
+  .edit-banner { }
+  body.editing .edit-banner { display: flex; }
+
+  /* pager */
+  .pager {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--bg);
+    padding: 0.75rem 0;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .pager-arrow {
+    flex: none;
+    width: 2.1rem;
+    height: 2.1rem;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+  .pager-tabs {
+    flex: 1;
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pager-tabs::-webkit-scrollbar { display: none; }
+  .pager-tab {
+    flex: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.42rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+  .pager-tab:hover { border-color: var(--accent); color: var(--accent); }
+  .pager-tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  section.month {
+    margin-bottom: 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .month-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .month-head h2 {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .month-head .count {
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.86rem;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    font-weight: 600;
+    font-size: 0.76rem;
+    letter-spacing: 0.02em;
+    text-align: center;
+    padding: 0.55rem 0.4rem;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+  }
+
+  body.editing thead th.date-col { background: var(--edit-bg); }
+
+  thead th.name-col, tbody td.name-col {
+    text-align: left;
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    z-index: 2;
+    padding-left: 1.1rem;
+    border-right: 1px solid var(--border);
+  }
+  thead th.name-col { background: var(--surface-2); z-index: 3; }
+  body.editing thead th.name-col { background: var(--edit-bg); }
+
+  thead th.total-col, tbody td.total-cell {
+    border-left: 1px solid var(--border);
+    background: var(--accent-soft);
+  }
+
+  tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+  tbody tr:nth-child(even) td.name-col { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+  tbody tr:nth-child(even) td.total-cell { background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface-2)); }
+
+  tbody td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+    color: var(--ink);
+  }
+
+  tbody td.name-col {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  tbody td.total-cell {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  tbody td.total-cell.under-target {
+    color: var(--danger);
+    background: var(--danger-soft) !important;
+  }
+
+  .row-idx {
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    margin-right: 0.5rem;
+  }
+
+  .presenter-tag {
+    display: inline-block;
+    margin-left: 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 0.1rem 0.4rem;
+    border-radius: 5px;
+    vertical-align: middle;
+  }
+
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 1.5px solid var(--border);
+    border-radius: 5px;
+    background: var(--surface);
+    cursor: pointer;
+    display: inline-block;
+    position: relative;
+    vertical-align: middle;
+  }
+  input[type="checkbox"]:hover { border-color: var(--accent); }
+  input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 0.34rem;
+    top: 0.14rem;
+    width: 0.28rem;
+    height: 0.55rem;
+    border: solid var(--accent-ink);
+    border-width: 0 2px 2px 0;
+    transform: rotate(40deg);
+  }
+  input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type="checkbox"]:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  td.exam-cell {
+    background: var(--exam-bg) !important;
+    color: var(--exam-ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    padding: 0.6rem 0.35rem;
+  }
+
+  /* schedule edit controls inside header cells */
+  .col-edit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding-top: 0.1rem;
+  }
+  .col-edit input[type="text"] {
+    width: 4.6rem;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-align: center;
+    padding: 0.25rem 0.3rem;
+    border-radius: 5px;
+    border: 1px solid var(--edit-border);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .col-edit input[type="text"]:disabled {
+    opacity: 0.45;
+  }
+  .col-edit input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .exam-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--ink-muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .exam-toggle input { width: 0.8rem; height: 0.8rem; margin: 0; }
+  .col-remove {
+    border: none;
+    background: none;
+    color: var(--danger);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.1rem 0.3rem;
+    cursor: pointer;
+  }
+  .col-remove:hover { text-decoration: underline; }
+
+  .add-col-row {
+    display: none;
+    padding: 0.7rem 1.25rem 0.9rem;
+    border-top: 1px solid var(--border);
+  }
+  body.editing .add-col-row { display: block; }
+  .add-col-row button {
+    font-size: 0.78rem;
+    border-style: dashed;
+  }
+
+  footer.note {
+    color: var(--ink-faint);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    margin-top: 1.5rem;
+    max-width: 64ch;
+  }
+
+  @media print {
+    body { background: #fff; }
+    .toolbar, .legend, footer.note, .pager, .edit-banner, .add-col-row, .col-remove, .exam-toggle { display: none !important; }
+    section.month { display: block !important; box-shadow: none; border: 1px solid #ccc; break-inside: avoid; page-break-after: always; }
+    thead th, tbody td.name-col { position: static; }
+    .col-edit input[type="text"] { border: none; background: transparent; font-size: 0.78rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+
+<div class="page">
+  <header class="top">
+    <div class="eyebrow">DASH Lab · Seminar</div>
+    <h1>세미나 출석부</h1>
+    <p class="sub">발표 순서표 기준 2026년 9월 – 2027년 3월 세미나 전 기간 출석 체크리스트입니다. 월별 탭을 눌러 이동하고, 이름 옆 칸을 클릭해 출석을 표시하세요. 맨 오른쪽 열은 그 달의 총 참여 횟수이며, 월 2회 미만이면 빨갛게 표시됩니다.</p>
+    <div class="toolbar">
+      <button class="primary" onclick="window.print()">인쇄하기</button>
+      <button id="editToggleBtn" class="edit-toggle" onclick="toggleEdit()">일정 편집</button>
+      <button onclick="resetAttendance()">출석 초기화</button>
+      <button onclick="resetSchedule()">일정 초기화</button>
+    </div>
+    <div class="legend">
+      <span><span class="swatch checked"></span>출석 체크됨</span>
+      <span><span class="swatch"></span>미체크</span>
+      <span><span class="swatch exam"></span>휴강 (시험 주간)</span>
+      <span><span class="presenter-tag" style="margin-left:0">발표</span>해당 주 발표자</span>
+      <span><span class="swatch danger"></span>월 2회 미만 참여</span>
+    </div>
+    <div class="edit-banner">✎ 일정 편집 중 — 날짜·발표자를 바로 고치거나 열을 추가/삭제할 수 있어요. 출석 기록은 그대로 유지됩니다.</div>
+  </header>
+
+  <nav class="pager" id="pager">
+    <button class="pager-arrow" id="prevBtn" aria-label="이전 달">‹</button>
+    <div class="pager-tabs" id="pagerTabs"></div>
+    <button class="pager-arrow" id="nextBtn" aria-label="다음 달">›</button>
+  </nav>
+
+  <main id="months"></main>
+
+  <footer class="note">
+    체크와 일정 변경 내용은 이 브라우저에만 저장됩니다 (다른 기기·브라우저와 공유되지 않음). 여러 명이 함께 기록해야 한다면 인쇄 후 종이로 서명받거나, 체크 후 화면을 캡처해 공유해 주세요. 인쇄 시에는 달마다 새 페이지로 나뉘어 출력됩니다.
+  </footer>
+</div>
+
+<script>
+  const PEOPLE = [
+    "정승원","이종한","백승연","Razaib","이강준","송민주","홍승후","Shahid",
+    "문보현","Khoa","강승준","임승빈","유소린","박종우","Tuan","신은재",
+    "이준우","이상용","김지원","Inzi","손건호","이주헌","김예주","박은주"
+  ];
+
+  const MIN_MONTHLY = 2; // 참여 정책: 월 최소 2회
+  const ATTENDANCE_KEY = "dash-seminar-attendance-v2"; // keyed by columnId|person
+  const SCHEDULE_KEY = "dash-seminar-schedule-v2";
+
+  // Default schedule: each column has a stable id so attendance survives edits.
+  // id format: c<n> — n increments across the whole default table (1..28)
+  const DEFAULT_SCHEDULE = [
+    { label: "9월", cols: [
+      { id: "c1", date: "09/03", presenter: "정승원", exam: false },
+      { id: "c2", date: "09/10", presenter: "이종한", exam: false },
+      { id: "c3", date: "09/17", presenter: "백승연", exam: false },
+    ]},
+    { label: "10월", cols: [
+      { id: "c4", date: "10/01", presenter: "Razaib", exam: false },
+      { id: "c5", date: "10/08", presenter: "이강준", exam: false },
+      { id: "c6", date: "10/15", presenter: "", exam: true },
+      { id: "c7", date: "10/22", presenter: "", exam: true },
+      { id: "c8", date: "10/29", presenter: "송민주", exam: false },
+    ]},
+    { label: "11월", cols: [
+      { id: "c9", date: "11/05", presenter: "홍승후", exam: false },
+      { id: "c10", date: "11/12", presenter: "Shahid", exam: false },
+      { id: "c11", date: "11/19", presenter: "문보현", exam: false },
+      { id: "c12", date: "11/26", presenter: "Khoa", exam: false },
+    ]},
+    { label: "12월", cols: [
+      { id: "c13", date: "12/03", presenter: "강승준", exam: false },
+      { id: "c14", date: "12/10", presenter: "", exam: true },
+      { id: "c15", date: "12/17", presenter: "", exam: true },
+      { id: "c16", date: "12/24", presenter: "임승빈", exam: false },
+      { id: "c17", date: "12/31", presenter: "유소린", exam: false },
+    ]},
+    { label: "1월", cols: [
+      { id: "c18", date: "01/07", presenter: "박종우", exam: false },
+      { id: "c19", date: "01/14", presenter: "Tuan", exam: false },
+      { id: "c20", date: "01/21", presenter: "신은재", exam: false },
+      { id: "c21", date: "01/28", presenter: "이준우", exam: false },
+    ]},
+    { label: "2월", cols: [
+      { id: "c22", date: "02/04", presenter: "이상용", exam: false },
+      { id: "c23", date: "02/11", presenter: "김지원", exam: false },
+      { id: "c24", date: "02/18", presenter: "Inzi", exam: false },
+      { id: "c25", date: "02/25", presenter: "손건호", exam: false },
+    ]},
+    { label: "3월", cols: [
+      { id: "c26", date: "03/04", presenter: "이주헌", exam: false },
+      { id: "c27", date: "03/11", presenter: "김예주", exam: false },
+      { id: "c28", date: "03/18", presenter: "박은주", exam: false },
+    ]},
+  ];
+
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function saveJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+  function deepClone(v) { return JSON.parse(JSON.stringify(v)); }
+
+  let SCHEDULE = loadJSON(SCHEDULE_KEY, null) || deepClone(DEFAULT_SCHEDULE);
+  let nextColId = loadJSON(SCHEDULE_KEY + "-nextid", null) ||
+    (Math.max(0, ...SCHEDULE.flatMap(m => m.cols.map(c => parseInt(c.id.replace("c", ""), 10) || 0))) + 1);
+
+  let attendance = loadJSON(ATTENDANCE_KEY, {});
+
+  function saveSchedule() {
+    saveJSON(SCHEDULE_KEY, SCHEDULE);
+    saveJSON(SCHEDULE_KEY + "-nextid", nextColId);
+  }
+  function saveAttendance() { saveJSON(ATTENDANCE_KEY, attendance); }
+
+  function cellKey(colId, person) { return colId + "|" + person; }
+
+  const monthsEl = document.getElementById("months");
+  const pagerTabs = document.getElementById("pagerTabs");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const editToggleBtn = document.getElementById("editToggleBtn");
+
+  let editing = false;
+  let currentIndex = 0;
+
+  function sessionCount(month) {
+    return month.cols.filter(c => !c.exam).length;
+  }
+
+  function renderTabs() {
+    pagerTabs.innerHTML = "";
+    SCHEDULE.forEach((month, mi) => {
+      const tab = document.createElement("button");
+      tab.className = "pager-tab" + (mi === currentIndex ? " active" : "");
+      tab.textContent = month.label;
+      tab.addEventListener("click", () => showMonth(mi));
+      pagerTabs.appendChild(tab);
+    });
+    prevBtn.disabled = currentIndex === 0;
+    nextBtn.disabled = currentIndex === SCHEDULE.length - 1;
+  }
+
+  function renderMonth(month, mi) {
+    const section = document.createElement("section");
+    section.className = "month";
+    section.dataset.index = mi;
+    section.style.display = mi === currentIndex ? "" : "none";
+
+    const sc = sessionCount(month);
+    const head = document.createElement("div");
+    head.className = "month-head";
+    head.innerHTML = `<h2>${month.label}</h2><span class="count">${sc}회 세미나</span>`;
+    section.appendChild(head);
+
+    const scroll = document.createElement("div");
+    scroll.className = "table-scroll";
+    const table = document.createElement("table");
+
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    let headHtml = `<th class="name-col">이름</th>`;
+    month.cols.forEach(col => {
+      if (editing) {
+        headHtml += `
+          <th class="date-col">
+            <div class="col-edit">
+              <input type="text" value="${escapeAttr(col.date)}" data-field="date" data-col="${col.id}" data-month="${mi}" style="width:3.6rem" />
+              <input type="text" value="${escapeAttr(col.presenter)}" placeholder="발표자" data-field="presenter" data-col="${col.id}" data-month="${mi}" ${col.exam ? "disabled" : ""} />
+              <label class="exam-toggle">
+                <input type="checkbox" data-field="exam" data-col="${col.id}" data-month="${mi}" ${col.exam ? "checked" : ""} /> 휴강
+              </label>
+              <button class="col-remove" data-remove-col="${col.id}" data-month="${mi}" title="이 날짜 삭제">✕ 삭제</button>
+            </div>
+          </th>`;
+      } else if (col.exam) {
+        headHtml += `<th>${col.date}<br><span style="color:var(--exam-ink);font-weight:500;">휴강</span></th>`;
+      } else {
+        headHtml += `<th>${col.date}<br><span class="presenter-tag">${col.presenter || "미정"}</span></th>`;
+      }
+    });
+    headHtml += `<th class="total-col">합계</th>`;
+    headRow.innerHTML = headHtml;
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    PEOPLE.forEach((person, pi) => {
+      const tr = document.createElement("tr");
+      let rowHtml = `<td class="name-col"><span class="row-idx">${String(pi + 1).padStart(2, "0")}</span>${person}</td>`;
+      let checkedCount = 0;
+      month.cols.forEach(col => {
+        if (col.exam) {
+          if (pi === 0) {
+            rowHtml += `<td class="exam-cell" rowspan="${PEOPLE.length}">시험 주간 · 휴강</td>`;
+          }
+          return;
+        }
+        const key = cellKey(col.id, person);
+        const isChecked = !!attendance[key];
+        if (isChecked) checkedCount++;
+        rowHtml += `<td><input type="checkbox" data-key="${key}" ${isChecked ? "checked" : ""} ${editing ? "disabled" : ""} /></td>`;
+      });
+      const underClass = checkedCount < MIN_MONTHLY ? " under-target" : "";
+      rowHtml += `<td class="total-cell${underClass}">${checkedCount}/${sc}</td>`;
+      tr.innerHTML = rowHtml;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    scroll.appendChild(table);
+    section.appendChild(scroll);
+
+    const addRow = document.createElement("div");
+    addRow.className = "add-col-row";
+    addRow.innerHTML = `<button data-add-col="${mi}">+ 날짜 추가</button>`;
+    section.appendChild(addRow);
+
+    return section;
+  }
+
+  function escapeAttr(s) {
+    return String(s == null ? "" : s).replace(/"/g, "&quot;");
+  }
+
+  function renderAll() {
+    monthsEl.innerHTML = "";
+    SCHEDULE.forEach((month, mi) => {
+      monthsEl.appendChild(renderMonth(month, mi));
+    });
+    renderTabs();
+    document.body.classList.toggle("editing", editing);
+    editToggleBtn.classList.toggle("active", editing);
+    editToggleBtn.textContent = editing ? "편집 완료" : "일정 편집";
+  }
+
+  function showMonth(index) {
+    currentIndex = Math.max(0, Math.min(SCHEDULE.length - 1, index));
+    document.querySelectorAll("section.month").forEach(sec => {
+      sec.style.display = Number(sec.dataset.index) === currentIndex ? "" : "none";
+    });
+    renderTabs();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  prevBtn.addEventListener("click", () => showMonth(currentIndex - 1));
+  nextBtn.addEventListener("click", () => showMonth(currentIndex + 1));
+
+  function toggleEdit() {
+    editing = !editing;
+    renderAll();
+  }
+
+  // Delegated events -----------------------------------------------------
+
+  monthsEl.addEventListener("change", (e) => {
+    const t = e.target;
+
+    // attendance checkbox
+    if (t.matches('input[type="checkbox"][data-key]')) {
+      const key = t.dataset.key;
+      if (t.checked) attendance[key] = true; else delete attendance[key];
+      saveAttendance();
+      const tr = t.closest("tr");
+      const section = t.closest("section.month");
+      const month = SCHEDULE[Number(section.dataset.index)];
+      const sc = sessionCount(month);
+      const count = tr.querySelectorAll('input[type="checkbox"][data-key]:checked').length;
+      const totalCell = tr.querySelector(".total-cell");
+      totalCell.textContent = `${count}/${sc}`;
+      totalCell.classList.toggle("under-target", count < MIN_MONTHLY);
+      return;
+    }
+
+    // schedule field edits
+    if (t.matches("[data-field]")) {
+      const mi = Number(t.dataset.month);
+      const colId = t.dataset.col;
+      const field = t.dataset.field;
+      const month = SCHEDULE[mi];
+      const col = month.cols.find(c => c.id === colId);
+      if (!col) return;
+      if (field === "date") col.date = t.value.trim();
+      if (field === "presenter") col.presenter = t.value.trim();
+      if (field === "exam") col.exam = t.checked;
+      saveSchedule();
+      renderAll();
+      showMonth(mi);
+    }
+  });
+
+  monthsEl.addEventListener("click", (e) => {
+    const removeId = e.target.closest("[data-remove-col]");
+    if (removeId) {
+      const mi = Number(removeId.dataset.month);
+      const colId = removeId.dataset.removeCol;
+      const month = SCHEDULE[mi];
+      if (!confirm(`"${month.cols.find(c => c.id === colId)?.date}" 날짜를 삭제할까요? 관련 출석 기록도 함께 삭제됩니다.`)) return;
+      month.cols = month.cols.filter(c => c.id !== colId);
+      PEOPLE.forEach(p => delete attendance[cellKey(colId, p)]);
+      saveSchedule();
+      saveAttendance();
+      renderAll();
+      showMonth(mi);
+      return;
+    }
+    const addBtn = e.target.closest("[data-add-col]");
+    if (addBtn) {
+      const mi = Number(addBtn.dataset.addCol);
+      const id = "c" + (nextColId++);
+      SCHEDULE[mi].cols.push({ id, date: "MM/DD", presenter: "", exam: false });
+      saveSchedule();
+      editing = true;
+      renderAll();
+      showMonth(mi);
+    }
+  });
+
+  function resetAttendance() {
+    if (!confirm("모든 출석 체크를 초기화할까요? 이 동작은 되돌릴 수 없습니다.")) return;
+    attendance = {};
+    saveAttendance();
+    renderAll();
+    showMonth(currentIndex);
+  }
+
+  function resetSchedule() {
+    if (!confirm("날짜·발표자 일정을 처음 상태로 되돌릴까요? 편집했던 내용은 사라집니다. (출석 기록은 유지됩니다)")) return;
+    SCHEDULE = deepClone(DEFAULT_SCHEDULE);
+    nextColId = Math.max(0, ...SCHEDULE.flatMap(m => m.cols.map(c => parseInt(c.id.replace("c", ""), 10) || 0))) + 1;
+    saveSchedule();
+    renderAll();
+    showMonth(currentIndex);
+  }
+
+  renderAll();
+</script>
