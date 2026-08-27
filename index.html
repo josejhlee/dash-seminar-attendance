@@ -155,6 +155,25 @@
   :root[data-theme="dark"] button.edit-toggle.active,
   @media (prefers-color-scheme: dark) { }
 
+  .sync-status {
+    font-size: 0.78rem; color: var(--ink-faint); align-self: center;
+    margin-left: auto; letter-spacing: 0.01em;
+  }
+  .sync-status.err { color: var(--danger); }
+  .login-box {
+    display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+    margin-top: 0.6rem; padding: 0.7rem 0.8rem;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: var(--shadow);
+  }
+  .login-box[hidden] { display: none; }
+  .login-box input {
+    font: inherit; font-size: 0.85rem; padding: 0.42rem 0.6rem;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--bg); color: var(--ink); min-width: 11rem;
+  }
+  .login-err { font-size: 0.78rem; color: var(--danger); }
+  .viewer-only { display: none !important; }
   .legend {
     display: flex;
     flex-wrap: wrap;
@@ -484,6 +503,8 @@
   }
 </style>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
 <div class="page">
   <header class="top">
     <div class="eyebrow">DASH Lab · Seminar</div>
@@ -491,9 +512,17 @@
     <p class="sub">발표 순서표 기준 2026년 9월 – 2027년 3월 세미나 전 기간 출석 체크리스트입니다. 월별 탭을 눌러 이동하고, 이름 옆 칸을 클릭해 출석을 표시하세요. 맨 오른쪽 열은 그 달의 총 참여 횟수이며, 월 2회 미만이면 빨갛게 표시됩니다.</p>
     <div class="toolbar">
       <button class="primary" onclick="window.print()">인쇄하기</button>
-      <button id="editToggleBtn" class="edit-toggle" onclick="toggleEdit()">일정 편집</button>
-      <button onclick="resetAttendance()">출석 초기화</button>
-      <button onclick="resetSchedule()">일정 초기화</button>
+      <button id="editToggleBtn" class="edit-toggle admin-only" onclick="toggleEdit()">일정 편집</button>
+      <button id="resetAttBtn" class="admin-only" onclick="resetAttendance()">출석 초기화</button>
+      <button id="resetSchBtn" class="admin-only" onclick="resetSchedule()">일정 초기화</button>
+      <button id="authBtn" onclick="handleAuthClick()">관리자 로그인</button>
+      <span id="syncStatus" class="sync-status"></span>
+    </div>
+    <div class="login-box" id="loginBox" hidden>
+      <input id="loginEmail" type="email" placeholder="이메일" autocomplete="username" />
+      <input id="loginPw" type="password" placeholder="비밀번호" autocomplete="current-password" />
+      <button class="primary" onclick="doLogin()">로그인</button>
+      <span class="login-err" id="loginErr"></span>
     </div>
     <div class="legend">
       <span><span class="swatch checked"></span>출석 체크됨</span>
@@ -514,7 +543,7 @@
   <main id="months"></main>
 
   <footer class="note">
-    체크와 일정 변경 내용은 이 브라우저에만 저장됩니다 (다른 기기·브라우저와 공유되지 않음). 여러 명이 함께 기록해야 한다면 인쇄 후 종이로 서명받거나, 체크 후 화면을 캡처해 공유해 주세요. 인쇄 시에는 달마다 새 페이지로 나뉘어 출력됩니다.
+    출석 기록과 일정은 모두가 함께 보는 공용 서버에 저장되며, 누구나 볼 수 있습니다. 체크·수정은 관리자로 로그인한 사람만 할 수 있어요. 인쇄 시에는 달마다 새 페이지로 나뉘어 출력됩니다.
   </footer>
 </div>
 
@@ -526,8 +555,6 @@
   ];
 
   const MIN_MONTHLY = 2; // 참여 정책: 월 최소 2회
-  const ATTENDANCE_KEY = "dash-seminar-attendance-v2"; // keyed by columnId|person
-  const SCHEDULE_KEY = "dash-seminar-schedule-v2";
 
   // Default schedule: each column has a stable id so attendance survives edits.
   // id format: c<n> — n increments across the whole default table (1..28)
@@ -576,30 +603,124 @@
     ]},
   ];
 
-  function loadJSON(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) { return fallback; }
-  }
-  function saveJSON(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
-  }
   function deepClone(v) { return JSON.parse(JSON.stringify(v)); }
-
-  let SCHEDULE = loadJSON(SCHEDULE_KEY, null) || deepClone(DEFAULT_SCHEDULE);
-  let nextColId = loadJSON(SCHEDULE_KEY + "-nextid", null) ||
-    (Math.max(0, ...SCHEDULE.flatMap(m => m.cols.map(c => parseInt(c.id.replace("c", ""), 10) || 0))) + 1);
-
-  let attendance = loadJSON(ATTENDANCE_KEY, {});
-
-  function saveSchedule() {
-    saveJSON(SCHEDULE_KEY, SCHEDULE);
-    saveJSON(SCHEDULE_KEY + "-nextid", nextColId);
+  function computeNextColId(sched) {
+    return Math.max(0, ...sched.flatMap(m => m.cols.map(c => parseInt(c.id.replace("c", ""), 10) || 0))) + 1;
   }
-  function saveAttendance() { saveJSON(ATTENDANCE_KEY, attendance); }
+
+  // ---- Shared storage (Supabase) ---------------------------------------
+  // The anon key below is meant to be public. What stops non-admins from
+  // writing is Row Level Security on the server (see supabase-setup.sql):
+  // anyone may SELECT, only an authenticated session may UPDATE.
+  const SUPABASE_URL      = "__SUPABASE_URL__";
+  const SUPABASE_ANON_KEY = "__SUPABASE_ANON_KEY__";
+
+  // Until the two values above are filled in, the page runs in read-only
+  // preview mode showing the default schedule instead of crashing.
+  const CONFIGURED = !SUPABASE_URL.startsWith("__");
+  const db = CONFIGURED ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+  let SCHEDULE = deepClone(DEFAULT_SCHEDULE);
+  let nextColId = computeNextColId(SCHEDULE);
+  let attendance = {};
+  let isAdmin = false;
+
+  // Writes are debounced and coalesced: rapid clicking sends one request.
+  let pendingRows = {};
+  let pushTimer = null;
+
+  function pushState(id, data) {
+    if (!isAdmin) return;              // UI is already gated; this is a belt-and-braces guard
+    pendingRows[id] = data;
+    setSync("저장 중…");
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(flushState, 400);
+  }
+
+  async function flushState() {
+    const rows = Object.entries(pendingRows).map(([id, data]) => ({ id, data }));
+    pendingRows = {};
+    if (!rows.length) return;
+    const { error } = await db.from("board_state").upsert(rows);
+    if (error) setSync("저장 실패: " + error.message, true);
+    else setSync("저장됨");
+  }
+
+  async function loadState() {
+    if (!db) { setSync("서버 미설정 — 기본 일정 미리보기", true); return; }
+    const { data, error } = await db.from("board_state").select("id, data");
+    if (error) { setSync("불러오기 실패: " + error.message, true); return; }
+    (data || []).forEach(row => {
+      if (row.id === "schedule" && row.data && Array.isArray(row.data.cols)) {
+        SCHEDULE = row.data.cols;
+        nextColId = row.data.nextColId || computeNextColId(SCHEDULE);
+      } else if (row.id === "attendance" && row.data && typeof row.data === "object") {
+        attendance = row.data;
+      }
+    });
+    renderAll();
+    showMonth(currentIndex);
+  }
+
+  function saveSchedule() { pushState("schedule", { cols: SCHEDULE, nextColId }); }
+  function saveAttendance() { pushState("attendance", attendance); }
 
   function cellKey(colId, person) { return colId + "|" + person; }
+
+  // ---- Admin auth ------------------------------------------------------
+  function setSync(msg, isErr) {
+    const el = document.getElementById("syncStatus");
+    el.textContent = msg || "";
+    el.classList.toggle("err", !!isErr);
+  }
+
+  function applyRole(email) {
+    document.body.classList.toggle("viewer", !isAdmin);
+    document.querySelectorAll(".admin-only").forEach(el => {
+      el.classList.toggle("viewer-only", !isAdmin);
+    });
+    const btn = document.getElementById("authBtn");
+    btn.textContent = isAdmin ? "로그아웃 (" + (email || "관리자") + ")" : "관리자 로그인";
+    if (isAdmin) document.getElementById("loginBox").hidden = true;
+    if (!isAdmin) editing = false;
+  }
+
+  async function handleAuthClick() {
+    if (!db) { setSync("서버 미설정 — 로그인할 수 없습니다", true); return; }
+    if (isAdmin) {
+      await db.auth.signOut();
+      return;                                   // onAuthStateChange re-renders
+    }
+    const box = document.getElementById("loginBox");
+    box.hidden = !box.hidden;
+    if (!box.hidden) document.getElementById("loginEmail").focus();
+  }
+
+  async function doLogin() {
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPw").value;
+    const err = document.getElementById("loginErr");
+    err.textContent = "";
+    const { error } = await db.auth.signInWithPassword({ email, password });
+    if (error) { err.textContent = "로그인 실패: " + error.message; return; }
+    document.getElementById("loginPw").value = "";
+  }
+
+  if (db) {
+  db.auth.onAuthStateChange((_event, session) => {
+    isAdmin = !!session;
+    applyRole(session && session.user && session.user.email);
+    renderAll();
+    showMonth(currentIndex);
+  });
+
+  // Live updates: if someone else edits, viewers refresh. Admins are skipped
+  // so an incoming echo cannot clobber an edit they are still typing.
+  db.channel("board_state_changes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "board_state" },
+        () => { if (!isAdmin) loadState(); })
+    .subscribe();
+  }
 
   const monthsEl = document.getElementById("months");
   const pagerTabs = document.getElementById("pagerTabs");
@@ -685,7 +806,7 @@
         const key = cellKey(col.id, person);
         const isChecked = !!attendance[key];
         if (isChecked) checkedCount++;
-        rowHtml += `<td><input type="checkbox" data-key="${key}" ${isChecked ? "checked" : ""} ${editing ? "disabled" : ""} /></td>`;
+        rowHtml += `<td><input type="checkbox" data-key="${key}" ${isChecked ? "checked" : ""} ${editing || !isAdmin ? "disabled" : ""} /></td>`;
       });
       const underClass = checkedCount < MIN_MONTHLY ? " under-target" : "";
       rowHtml += `<td class="total-cell${underClass}">${checkedCount}/${sc}</td>`;
@@ -696,10 +817,12 @@
     scroll.appendChild(table);
     section.appendChild(scroll);
 
-    const addRow = document.createElement("div");
-    addRow.className = "add-col-row";
-    addRow.innerHTML = `<button data-add-col="${mi}">+ 날짜 추가</button>`;
-    section.appendChild(addRow);
+    if (isAdmin) {
+      const addRow = document.createElement("div");
+      addRow.className = "add-col-row";
+      addRow.innerHTML = `<button data-add-col="${mi}">+ 날짜 추가</button>`;
+      section.appendChild(addRow);
+    }
 
     return section;
   }
@@ -741,6 +864,8 @@
   monthsEl.addEventListener("change", (e) => {
     const t = e.target;
 
+    if (!isAdmin) return;
+
     // attendance checkbox
     if (t.matches('input[type="checkbox"][data-key]')) {
       const key = t.dataset.key;
@@ -775,6 +900,7 @@
   });
 
   monthsEl.addEventListener("click", (e) => {
+    if (!isAdmin) return;
     const removeId = e.target.closest("[data-remove-col]");
     if (removeId) {
       const mi = Number(removeId.dataset.month);
@@ -802,6 +928,7 @@
   });
 
   function resetAttendance() {
+    if (!isAdmin) return;
     if (!confirm("모든 출석 체크를 초기화할까요? 이 동작은 되돌릴 수 없습니다.")) return;
     attendance = {};
     saveAttendance();
@@ -810,6 +937,7 @@
   }
 
   function resetSchedule() {
+    if (!isAdmin) return;
     if (!confirm("날짜·발표자 일정을 처음 상태로 되돌릴까요? 편집했던 내용은 사라집니다. (출석 기록은 유지됩니다)")) return;
     SCHEDULE = deepClone(DEFAULT_SCHEDULE);
     nextColId = Math.max(0, ...SCHEDULE.flatMap(m => m.cols.map(c => parseInt(c.id.replace("c", ""), 10) || 0))) + 1;
@@ -818,5 +946,7 @@
     showMonth(currentIndex);
   }
 
+  applyRole();
   renderAll();
+  loadState();
 </script>
